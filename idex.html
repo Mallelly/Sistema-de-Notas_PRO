@@ -1,0 +1,239 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Notas PRO</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    font-family: Arial;
+    background: #f4f6f9;
+    margin: 20px;
+}
+
+.container {
+    max-width: 1000px;
+    margin: auto;
+}
+
+input {
+    padding: 8px;
+    margin: 5px;
+}
+
+button {
+    padding: 8px 12px;
+    margin: 5px;
+    border: none;
+    background: #007bff;
+    color: white;
+    cursor: pointer;
+    border-radius: 5px;
+}
+
+.eliminar { background: red; }
+.editar { background: orange; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+}
+
+th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: center;
+}
+
+.aprobado { color: green; }
+.reprobado { color: red; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h2>📊 Sistema de Notas PRO</h2>
+
+    <!-- FORMULARIO -->
+    <input type="text" id="nombre" placeholder="Nombre">
+    <input type="text" id="apellido" placeholder="Apellido"><br>
+
+    <input type="number" id="n1" placeholder="N1">
+    <input type="number" id="n2" placeholder="N2">
+    <input type="number" id="n3" placeholder="N3">
+    <input type="number" id="n4" placeholder="N4"><br>
+
+    <button onclick="guardar()">Guardar</button>
+    <button onclick="exportarExcel()">Exportar Excel</button>
+
+    <br><br>
+
+    <!-- BUSCADOR -->
+    <input type="text" id="buscar" placeholder="Buscar..." onkeyup="imprimir()">
+
+    <div id="datos"></div>
+
+    <canvas id="grafica"></canvas>
+</div>
+
+<script>
+let personas = JSON.parse(localStorage.getItem("personas")) || []
+let editIndex = -1
+
+function guardar() {
+    let persona = {
+        nombre: nombre.value.trim(),
+        apellido: apellido.value.trim(),
+        notas: {
+            nota1: parseFloat(n1.value) || 0,
+            nota2: parseFloat(n2.value) || 0,
+            nota3: parseFloat(n3.value) || 0,
+            nota4: parseFloat(n4.value) || 0
+        }
+    }
+
+    if (!persona.nombre || !persona.apellido) {
+        alert("Completa los datos")
+        return
+    }
+
+    if (editIndex === -1) {
+        personas.push(persona)
+    } else {
+        personas[editIndex] = persona
+        editIndex = -1
+    }
+
+    guardarLocal()
+    limpiar()
+    imprimir()
+}
+
+function editar(i) {
+    let p = personas[i]
+
+    nombre.value = p.nombre
+    apellido.value = p.apellido
+    n1.value = p.notas.nota1
+    n2.value = p.notas.nota2
+    n3.value = p.notas.nota3
+    n4.value = p.notas.nota4
+
+    editIndex = i
+}
+
+function eliminar(i) {
+    if (confirm("Eliminar?")) {
+        personas.splice(i, 1)
+        guardarLocal()
+        imprimir()
+    }
+}
+
+function promedio(n) {
+    return ((n.nota1+n.nota2+n.nota3+n.nota4)/4).toFixed(2)
+}
+
+function estado(p) {
+    return p >= 3 ? "Aprobado" : "Reprobado"
+}
+
+function clase(p) {
+    return p >= 3 ? "aprobado" : "reprobado"
+}
+
+function imprimir() {
+    let filtro = buscar.value.toLowerCase()
+
+    let html = `<table>
+    <tr>
+    <th>Apellido</th><th>Nombre</th><th>Promedio</th><th>Estado</th><th>Acciones</th>
+    </tr>`
+
+    let labels = []
+    let data = []
+
+    personas.forEach((p,i)=>{
+        let prom = promedio(p.notas)
+
+        let nombreCompleto = (p.nombre + " " + p.apellido).toLowerCase()
+
+        if (!nombreCompleto.includes(filtro)) return
+
+        labels.push(p.nombre)
+        data.push(prom)
+
+        html += `<tr>
+        <td>${p.apellido}</td>
+        <td>${p.nombre}</td>
+        <td>${prom}</td>
+        <td class="${clase(prom)}">${estado(prom)}</td>
+        <td>
+            <button class="editar" onclick="editar(${i})">✏️</button>
+            <button class="eliminar" onclick="eliminar(${i})">❌</button>
+        </td>
+        </tr>`
+    })
+
+    html += "</table>"
+    datos.innerHTML = html
+
+    dibujarGrafica(labels, data)
+}
+
+let chart
+
+function dibujarGrafica(labels, data) {
+    if (chart) chart.destroy()
+
+    let ctx = document.getElementById("grafica")
+
+    chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Promedios',
+                data: data
+            }]
+        }
+    })
+}
+
+function exportarExcel() {
+    let csv = "Nombre,Apellido,Promedio\n"
+
+    personas.forEach(p=>{
+        let prom = promedio(p.notas)
+        csv += `${p.nombre},${p.apellido},${prom}\n`
+    })
+
+    let blob = new Blob([csv], { type: "text/csv" })
+    let a = document.createElement("a")
+    a.href = URL.createObjectURL(blob)
+    a.download = "notas.csv"
+    a.click()
+}
+
+function guardarLocal() {
+    localStorage.setItem("personas", JSON.stringify(personas))
+}
+
+function limpiar() {
+    nombre.value=""
+    apellido.value=""
+    n1.value=""
+    n2.value=""
+    n3.value=""
+    n4.value=""
+}
+
+imprimir()
+</script>
+
+</body>
+</html>
